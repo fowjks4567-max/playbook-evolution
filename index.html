@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Playbook Evolution Mode</title>
+<style>
+body{font-family:sans-serif;background:#0b0e14;color:#e0e6ed;padding:15px}
+.card{background:#161b22;padding:15px;border-radius:10px;margin-bottom:12px}
+input,select{width:100%;padding:8px;margin:5px 0;background:#000;color:#0f0;border:1px solid #333}
+button{padding:10px;margin-top:5px;width:100%;border:none;border-radius:6px;cursor:pointer}
+.buy{color:#22c55e}
+.sell{color:#ef4444}
+.warn{color:#f59e0b}
+.safe{color:#22c55e}
+.small{font-size:12px;color:#aaa}
+</style>
+</head>
+<body><h2>Playbook Evolution Mode (Full System)</h2><div class="card">
+<h3>เพิ่มหุ้น</h3>
+<input id="name" placeholder="Ticker">
+<input id="value" type="number" placeholder="Value">
+<input id="target" type="number" placeholder="Target %">
+<select id="type">
+<option value="growth">Growth</option>
+<option value="core">Core</option>
+<option value="defensive">Defensive</option>
+</select>
+<button onclick="addStock()">เพิ่ม</button>
+</div><div class="card">
+<h3>ตั้งค่า Risk</h3>
+<input id="maxDD" type="number" placeholder="Max Drawdown %">
+</div><div class="card">
+<h3>พอร์ต</h3>
+<div id="portfolio"></div>
+</div><div class="card">
+<h3>Run System</h3>
+<button onclick="runSystem()">Run AI</button>
+<div id="alert"></div>
+<div id="action"></div>
+</div><div class="card">
+<h3>Learning Log</h3>
+<input id="logTicker" placeholder="Ticker">
+<input id="logResult" type="number" placeholder="% เช่น 10 หรือ -5">
+<button onclick="addLog()">บันทึกผล</button>
+<div id="log"></div>
+</div><div class="card">
+<h3>Evolution Insight</h3>
+<div id="insight"></div>
+</div><script>
+let portfolio=[];
+let logs=[];
+
+function addStock(){
+let name=nameInput.value;
+let value=parseFloat(valueInput.value)||0;
+let target=parseFloat(targetInput.value)||0;
+let type=type.value;
+if(!name||!value||!target)return;
+portfolio.push({name,value,target,type});
+render();
+}
+
+function render(){
+let html='';
+let total=portfolio.reduce((a,b)=>a+b.value,0);
+portfolio.forEach(s=>{
+let pct=((s.value/total)*100).toFixed(1);
+html+=`<div class='small'>${s.name} | ${pct}%</div>`;
+});
+document.getElementById('portfolio').innerHTML=html;
+}
+
+function simulate(){
+let total=0;
+portfolio.forEach(s=>{
+let change= s.type==='growth'?-40: s.type==='core'?-25:-15;
+total+=s.value*(1+change/100);
+});
+let original=portfolio.reduce((a,b)=>a+b.value,0);
+return (original-total)/original*100;
+}
+
+function runSystem(){
+let maxDD=parseFloat(maxDD.value)||30;
+let dd=simulate();
+let total=portfolio.reduce((a,b)=>a+b.value,0);
+
+let alert='';
+if(dd>maxDD) alert=`<p class='warn'>⚠️ Risk ${dd.toFixed(2)}%</p>`;
+else alert=`<p class='safe'>✅ Safe ${dd.toFixed(2)}%</p>`;
+document.getElementById('alert').innerHTML=alert;
+
+let action='';
+portfolio.forEach(s=>{
+let targetVal=total*(s.target/100);
+let diff=targetVal-s.value;
+if(dd>maxDD && s.type==='growth') diff-=s.value*0.1;
+if(diff>0) action+=`<p class='buy'>BUY ${s.name}: ${diff.toFixed(0)}</p>`;
+else action+=`<p class='sell'>SELL ${s.name}: ${Math.abs(diff).toFixed(0)}</p>`;
+});
+document.getElementById('action').innerHTML=action;
+}
+
+function addLog(){
+let t=logTicker.value;
+let r=parseFloat(logResult.value);
+if(!t||isNaN(r))return;
+logs.push({t,r});
+renderLog();
+}
+
+function renderLog(){
+let html='';
+logs.forEach(l=> html+=`<div class='small'>${l.t}: ${l.r}%</div>`);
+document.getElementById('log').innerHTML=html;
+analyze();
+}
+
+function analyze(){
+let avg= logs.length? logs.reduce((a,b)=>a+b.r,0)/logs.length:0;
+let text='';
+if(avg>0) text='Strategy works';
+else text='Need adjust strategy';
+document.getElementById('insight').innerText=`Avg Return: ${avg.toFixed(2)}%\n${text}`;
+}
+</script></body>
+</html>
